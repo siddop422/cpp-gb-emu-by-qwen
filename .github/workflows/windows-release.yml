@@ -1,0 +1,61 @@
+name: Windows x64 build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile emulator
+        shell: cmd
+        run: cl /nologo /O2 /MT /EHsc /std:c++17 /Fe:gba.exe gba.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib winmm.lib comdlg32.lib shell32.lib
+
+      - name: Package executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item gba.exe, README.md -Destination dist
+          Compress-Archive -Path dist\* -DestinationPath gba-emu-windows-x64.zip -Force
+
+      - name: Save build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba-emu-windows-x64
+          path: |
+            gba.exe
+            gba-emu-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: C++ GB Emu by Qwen v0.1.${{ github.run_number }} (GBA)
+          make_latest: true
+          body: |
+            Automated Windows x64 build of the supplied C++17 Game Boy Advance emulator.
+
+            - `gba.exe`: standalone Windows executable (MSVC runtime statically linked)
+            - `gba-emu-windows-x64.zip`: executable plus README
+
+            No BIOS or game ROMs are included. Use legally obtained files.
+          files: |
+            gba.exe
+            gba-emu-windows-x64.zip
