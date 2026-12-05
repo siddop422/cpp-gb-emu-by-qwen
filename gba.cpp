@@ -91,14 +91,14 @@ struct GBA {
 // ─────────────────────────────────────────────────────────────────────────────
 static inline u16 io16(u32 a){ return *(u16*)(g.io+(a&0x3FE)); }
 static inline void io16w(u32 a,u16 v){ *(u16*)(g.io+(a&0x3FE))=v; }
-#define DISPCNT io16(0x000)
-#define DISPSTAT io16(0x004)
-#define VCOUNT io16(0x006)
-#define IE io16(0x200)
-#define IF io16(0x202)
-#define IME io16(0x208)
-#define KEYINPUT io16(0x130)
-#define KEYCNT io16(0x132)
+#define DISPCNT (*(u16*)(g.io+0x000))
+#define DISPSTAT (*(u16*)(g.io+0x004))
+#define VCOUNT (*(u16*)(g.io+0x006))
+#define IE (*(u16*)(g.io+0x200))
+#define IF (*(u16*)(g.io+0x202))
+#define IME (*(u16*)(g.io+0x208))
+#define KEYINPUT (*(u16*)(g.io+0x130))
+#define KEYCNT (*(u16*)(g.io+0x132))
 
 static inline int modeIdx(u32 m){ switch(m){case 0x11:return 1;case 0x12:return 2;case 0x13:return 3;case 0x17:return 4;case 0x1B:return 5;default:return 0;} }
 static void switchMode(u32 nm){
@@ -143,10 +143,10 @@ static u32 rd32(u32 a){
         case 0x07: return *(u32*)(g.oam+(a&0x3FF));
         case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: {
             u32 o=a&0x1FFFFFF; if(o<g.romSize) return *(u32*)(g.rom+o);
-            if(g.saveType==SAVE_EEPROM && (rg==0x0D||(o>=0x1FFFF00))) return eepromReadBit();
+            if(g.saveType==GBA::SAVE_EEPROM && (rg==0x0D||(o>=0x1FFFF00))) return eepromReadBit();
             return (o>>1)&0xFFFF; }
-        case 0x0D: return g.saveType==SAVE_EEPROM? eepromReadBit() : 0xFFFFFFFF;
-        case 0x0E: case 0x0F: return g.saveType==SAVE_SRAM? *(u32*)(g.sram+(a&0xFFFF)) : flashRead(a&0xFFFF)*0x01010101u;
+        case 0x0D: return g.saveType==GBA::SAVE_EEPROM? eepromReadBit() : 0xFFFFFFFF;
+        case 0x0E: case 0x0F: return g.saveType==GBA::SAVE_SRAM? *(u32*)(g.sram+(a&0xFFFF)) : flashRead(a&0xFFFF)*0x01010101u;
         default: return 0;
     }
 }
@@ -164,10 +164,10 @@ static u16 rd16(u32 a){
             u32 o=a&0x1FFFFFF;
             if(o==0xC4||o==0xC6||o==0xC8) return gpioReadReg(o);
             if(o<g.romSize) return *(u16*)(g.rom+o);
-            if(g.saveType==SAVE_EEPROM) return eepromReadBit();
+            if(g.saveType==GBA::SAVE_EEPROM) return eepromReadBit();
             return (o>>1)&0xFFFF; }
-        case 0x0D: return g.saveType==SAVE_EEPROM? eepromReadBit() : 0xFFFF;
-        case 0x0E: case 0x0F: return g.saveType==SAVE_SRAM? *(u16*)(g.sram+(a&0xFFFF)) : flashRead(a&0xFFFF)*0x0101u;
+        case 0x0D: return g.saveType==GBA::SAVE_EEPROM? eepromReadBit() : 0xFFFF;
+        case 0x0E: case 0x0F: return g.saveType==GBA::SAVE_SRAM? *(u16*)(g.sram+(a&0xFFFF)) : flashRead(a&0xFFFF)*0x0101u;
         default: return 0;
     }
 }
@@ -183,10 +183,10 @@ static u8 rd8(u32 a){
         case 0x07: return g.oam[a&0x3FF];
         case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: {
             u32 o=a&0x1FFFFFF; if(o<g.romSize) return g.rom[o];
-            if(g.saveType==SAVE_EEPROM) return eepromReadBit()&0xFF;
+            if(g.saveType==GBA::SAVE_EEPROM) return eepromReadBit()&0xFF;
             return 0; }
-        case 0x0D: return g.saveType==SAVE_EEPROM? eepromReadBit()&0xFF : 0xFF;
-        case 0x0E: case 0x0F: return g.saveType==SAVE_SRAM? g.sram[a&0xFFFF] : flashRead(a&0xFFFF);
+        case 0x0D: return g.saveType==GBA::SAVE_EEPROM? eepromReadBit()&0xFF : 0xFF;
+        case 0x0E: case 0x0F: return g.saveType==GBA::SAVE_SRAM? g.sram[a&0xFFFF] : flashRead(a&0xFFFF);
         default: return 0;
     }
 }
@@ -203,7 +203,7 @@ static void wr32(u32 a,u32 v){
         case 0x05: *(u32*)(g.pram+(a&0x3FF))=v; break;
         case 0x06: { u32 o=a&0x1FFFF; if(o>=0x18000) o-=0x8000; *(u32*)(g.vram+o)=v; } break;
         case 0x07: *(u32*)(g.oam+(a&0x3FF))=v; break;
-        case 0x0D: if(g.saveType==SAVE_EEPROM){ /* EEPROM via DMA3 32-bit */ } break;
+        case 0x0D: if(g.saveType==GBA::SAVE_EEPROM){ /* EEPROM via DMA3 32-bit */ } break;
         default: break;
     }
 }
@@ -217,8 +217,8 @@ static void wr8(u32 a,u8 v){
         case 0x06: { u32 o=a&0x1FFFF; if(o>=0x18000) o-=0x8000; if(o<0x10000){ u16 w=v*0x0101u; *(u16*)(g.vram+(o&~1))=w; } } break;
         case 0x07: break; // byte writes to OAM ignored
         case 0x0E: case 0x0F:
-            if(g.saveType==SAVE_SRAM){ g.sram[a&0xFFFF]=v; g.saveDirty=true; }
-            else if(g.saveType==SAVE_FLASH512||g.saveType==SAVE_FLASH1M) flashWrite(a&0xFFFF,v);
+            if(g.saveType==GBA::SAVE_SRAM){ g.sram[a&0xFFFF]=v; g.saveDirty=true; }
+            else if(g.saveType==GBA::SAVE_FLASH512||g.saveType==GBA::SAVE_FLASH1M) flashWrite(a&0xFFFF,v);
             break;
         default: break;
     }
@@ -228,8 +228,8 @@ static void wr8(u32 a,u8 v){
 //  Save hardware: Flash / EEPROM / SRAM
 // ─────────────────────────────────────────────────────────────────────────────
 static u8 flashRead(u32 a){
-    if(g.flashID && a<2) return a==0? 0xBF : (g.saveType==SAVE_FLASH1M? 0x09 : 0xD4);
-    u32 off=(g.saveType==SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xFFFF);
+    if(g.flashID && a<2) return a==0? 0xBF : (g.saveType==GBA::SAVE_FLASH1M? 0x09 : 0xD4);
+    u32 off=(g.saveType==GBA::SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xFFFF);
     return g.flash[off&0x1FFFF];
 }
 static void flashWrite(u32 a,u8 v){
@@ -249,12 +249,12 @@ static void flashWrite(u32 a,u8 v){
                 default: break;
             }
         } else if(g.flashErase && v==0x30){
-            u32 off=(g.saveType==SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xF000);
+            u32 off=(g.saveType==GBA::SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xF000);
             memset(g.flash+off,0xFF,0x1000); g.flashErase=false; g.flashState=0;
         } else g.flashState=0;
     }
     else if(g.flashState==3){
-        u32 off=(g.saveType==SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xFFFF);
+        u32 off=(g.saveType==GBA::SAVE_FLASH1M? g.flashBank*0x10000:0)+(a&0xFFFF);
         g.flash[off&0x1FFFF]=v; g.flashState=0; g.flashCmd=0;
     }
 }
@@ -485,10 +485,10 @@ static void wr16(u32 a,u16 v){
             case 0x05: *(u16*)(g.pram+(a&0x3FF))=v; break;
             case 0x06: { u32 o=a&0x1FFFF; if(o>=0x18000) o-=0x8000; *(u16*)(g.vram+o)=v; } break;
             case 0x07: *(u16*)(g.oam+(a&0x3FF))=v; break;
-            case 0x0D: if(g.saveType==SAVE_EEPROM) eepromWriteBit(v&1); break;
+            case 0x0D: if(g.saveType==GBA::SAVE_EEPROM) eepromWriteBit(v&1); break;
             case 0x0E: case 0x0F:
-                if(g.saveType==SAVE_SRAM){ *(u16*)(g.sram+(a&0xFFFF))=v; g.saveDirty=true; }
-                else if(g.saveType==SAVE_FLASH512||g.saveType==SAVE_FLASH1M){ flashWrite(a&0xFFFF,v&0xFF); }
+                if(g.saveType==GBA::SAVE_SRAM){ *(u16*)(g.sram+(a&0xFFFF))=v; g.saveDirty=true; }
+                else if(g.saveType==GBA::SAVE_FLASH512||g.saveType==GBA::SAVE_FLASH1M){ flashWrite(a&0xFFFF,v&0xFF); }
                 break;
         }
         return;
@@ -1248,6 +1248,7 @@ static int armStep(){
 }
 
 // THUMB
+static int n0(u8 l);
 static int thumbStep(){
     u32 op=rd16(g.r[15]-4);
     u32 pc=g.r[15];
@@ -1437,25 +1438,25 @@ static int n0(u8 l){ int n=0; for(int i=0;i<8;i++) if(l&(1<<i)) n++; return n; }
 static void detectSave(){
     g.saveType=GBA::SAVE_NONE;
     auto has=[&](const char* s){ size_t n=strlen(s); for(u32 i=0;i+n<g.romSize;i++) if(!memcmp(g.rom+i,s,n)) return true; return false; };
-    if(has("EEPROM_V")){ g.saveType=GBA::SAVE_EEPROM; g.eepromBits=(g.romSize>=0x1000000)?14:6; memset(g.eeprom,0xFF,sizeof g.eeprom); }
-    else if(has("FLASH1M_V")){ g.saveType=GBA::SAVE_FLASH1M; memset(g.flash,0xFF,sizeof g.flash); }
-    else if(has("FLASH512_V")||has("FLASH_V")){ g.saveType=GBA::SAVE_FLASH512; memset(g.flash,0xFF,sizeof g.flash); }
-    else if(has("SRAM_V")){ g.saveType=GBA::SAVE_SRAM; memset(g.sram,0xFF,sizeof g.sram); }
+    if(has("EEPROM_V")){ g.saveType=GBA::GBA::SAVE_EEPROM; g.eepromBits=(g.romSize>=0x1000000)?14:6; memset(g.eeprom,0xFF,sizeof g.eeprom); }
+    else if(has("FLASH1M_V")){ g.saveType=GBA::GBA::SAVE_FLASH1M; memset(g.flash,0xFF,sizeof g.flash); }
+    else if(has("FLASH512_V")||has("FLASH_V")){ g.saveType=GBA::GBA::SAVE_FLASH512; memset(g.flash,0xFF,sizeof g.flash); }
+    else if(has("SRAM_V")){ g.saveType=GBA::GBA::SAVE_SRAM; memset(g.sram,0xFF,sizeof g.sram); }
 }
 static void loadSave(){
     if(g.saveType==GBA::SAVE_NONE) return;
     FILE* f=fopen(g.savePath.c_str(),"rb"); if(!f) return;
-    if(g.saveType==GBA::SAVE_SRAM) fread(g.sram,1,0x10000,f);
-    else if(g.saveType==GBA::SAVE_EEPROM) fread(g.eeprom,1,g.eepromBits==14?0x2000:0x200,f);
-    else fread(g.flash,1,g.saveType==GBA::SAVE_FLASH1M?0x20000:0x10000,f);
+    if(g.saveType==GBA::GBA::SAVE_SRAM) fread(g.sram,1,0x10000,f);
+    else if(g.saveType==GBA::GBA::SAVE_EEPROM) fread(g.eeprom,1,g.eepromBits==14?0x2000:0x200,f);
+    else fread(g.flash,1,g.saveType==GBA::GBA::SAVE_FLASH1M?0x20000:0x10000,f);
     fclose(f);
 }
 static void flushSave(){
     if(!g.saveDirty||g.saveType==GBA::SAVE_NONE) return;
     FILE* f=fopen(g.savePath.c_str(),"wb"); if(!f) return;
-    if(g.saveType==GBA::SAVE_SRAM) fwrite(g.sram,1,0x10000,f);
-    else if(g.saveType==GBA::SAVE_EEPROM) fwrite(g.eeprom,1,g.eepromBits==14?0x2000:0x200,f);
-    else fwrite(g.flash,1,g.saveType==GBA::SAVE_FLASH1M?0x20000:0x10000,f);
+    if(g.saveType==GBA::GBA::SAVE_SRAM) fwrite(g.sram,1,0x10000,f);
+    else if(g.saveType==GBA::GBA::SAVE_EEPROM) fwrite(g.eeprom,1,g.eepromBits==14?0x2000:0x200,f);
+    else fwrite(g.flash,1,g.saveType==GBA::GBA::SAVE_FLASH1M?0x20000:0x10000,f);
     fclose(f); g.saveDirty=false;
 }
 static void reset(){
