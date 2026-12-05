@@ -1,5 +1,7 @@
 # C++ GB Emu by Qwen
 
+[![Windows x64 build](https://github.com/siddop422/cpp-gb-emu-by-qwen/actions/workflows/windows-release.yml/badge.svg)](https://github.com/siddop422/cpp-gb-emu-by-qwen/actions/workflows/windows-release.yml)
+
 A small, single-file **Game Boy Advance (GBA)** emulator written in C++17 for Windows.
 
 > **Platform clarification:** despite the repository name, the supplied program emulates the **Game Boy Advance**, not the original monochrome Game Boy or Game Boy Color. Its source file and window title identify it as a GBA emulator.
